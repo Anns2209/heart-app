@@ -1,144 +1,129 @@
-#  Heartbeat Classifier – Android & Server Project
+# Heartbeat Classifier
 
-This project is part of a bachelor thesis at FERI, University of Maribor.
+An Android and server-based research prototype for classifying heart sounds from WAV recordings. The Android app records or selects an audio file, sends it to a classification API, and displays the returned result and (when available) a spectrogram.
 
-It consists of:
+> **Research use only.** This project is an academic prototype and is not a medical device. Its output must not be used to diagnose a condition or guide medical decisions. Consult a qualified healthcare professional for health concerns.
 
-- **Android mobile application** (built in Android Studio, Java)  
-- **Python server** (`serverr.py`) with a trained classifier model from [AutomaticHeartSoundClassification](https://github.com/SiyuLou/AutomaticHeartSoundClassification)  
-- **Apache reverse proxy configuration**  
-- **Docker setup** (for local development and testing)
+## Project at a glance
 
-The system allows the user to **record or upload a heartbeat audio signal (WAV)** and sends it to the server, where a **deep learning classifier** determines whether the heart sound is **normal** or **abnormal**. The server returns a JSON response (and optionally a mel-spectrogram image).
+| Component | Description |
+| --- | --- |
+| Android app | Java application built with Android Studio for recording or selecting heart-sound audio and viewing classification results. |
+| Classification API | Python server that accepts WAV uploads and runs the classifier. |
+| Model | CRNN-based classifier using log-Mel spectrogram input, based on [AutomaticHeartSoundClassification](https://github.com/SiyuLou/AutomaticHeartSoundClassification). |
+| Deployment support | Docker Compose and Apache reverse-proxy configuration are included. |
 
----
+This project was developed as part of a bachelor’s thesis at the Faculty of Electrical Engineering and Computer Science (FERI), University of Maribor.
 
-##  Project Structure
+## Repository structure
 
+```text
 heart-app/
 ├── klient/
-│ └── HeartbeatClassifier/ # Android application
-├── streznik/
-│ ├── apache/ # Apache config (for reverse proxy)
-│ │ ├── httpd.conf
-│ │ └── zz-heart-app.conf
-│ ├── app/
-│ │ ├── AutomaticHeartSoundClassification/ # PyTorch model
-│ │ ├── serverr.py # Main server
-│ │ ├── Dockerfile # Docker setup
-│ │ ├── find_threshold.py # Find classification threshold
-│ │ ├── requirements.txt
-│ │ ├── threshold.json
-│ │ ├── spectrograms/ # Generated mel-spectrograms
-│ │ └── uploads/ # Uploaded WAV files
-│ └── docker-compose.yml
-├── README.md
+│   └── HeartbeatClassifier/              # Android application
+└── streznik/
+    ├── apache/                           # Apache reverse-proxy configuration
+    │   ├── httpd.conf
+    │   └── zz-heart-app.conf
+    ├── app/
+    │   ├── AutomaticHeartSoundClassification/ # Classifier code/model project
+    │   ├── serverr.py                    # Python API server
+    │   ├── Dockerfile
+    │   ├── find_threshold.py
+    │   ├── requirements.txt
+    │   ├── threshold.json
+    │   ├── spectrograms/                 # Generated spectrograms
+    │   └── uploads/                      # Uploaded WAV files
+    └── docker-compose.yml
+```
 
+## Requirements
 
----
+- Python 3.9 or newer and `pip` (for running the server without Docker)
+- Docker with the Docker Compose plugin (optional)
+- Android Studio (for building and running the Android app)
+- Apache with the `proxy`, `proxy_http`, and `headers` modules (for reverse-proxy deployment)
 
-##  Requirements
+## Run the API locally
 
-- **Python 3.9+**
-- **pip / virtualenv**
-- **Apache2** with modules: `proxy`, `proxy_http`, `headers`
-- **Docker & docker-compose** (optional for local testing)
-- **Android Studio (Arctic Fox or newer)**
-
----
-
-## Installation & Setup
-
-###  1. Production Setup (University VM)
-
-> The project is deployed at:  
-> http://164.8.67.103/api/
-
-Steps to set up the project **without Docker**:
+### Option 1: Python virtual environment
 
 ```bash
-# Clone the project
 git clone https://github.com/Anns2209/heart-app.git
 cd heart-app/streznik/app
 
-# Create virtual environment
-python3 -m venv venv
-source venv/bin/activate
-
-# Install dependencies
+python3 -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-
-# Run the server
 python serverr.py
+```
 
-You should see the message:
-Strežnik teče na portu 5012…
+The server is configured to listen on port `5012`. Submit a WAV file to the local classification route:
 
-To test it locally:
+```bash
+curl -X POST -F "file=@/path/to/audio.wav" http://127.0.0.1:5012/classify
+```
 
-curl -X POST -F "file=@a0001.wav" http://127.0.0.1:5012/classify
+### Option 2: Docker Compose
 
-Apache Reverse Proxy Configuration
+Run Compose from the directory containing `docker-compose.yml`:
 
-Apache configuration files (httpd.conf, zz-heart-app.conf) are located in streznik/apache/.
-On systems like Fedora or CentOS:
-
-# Edit the reverse proxy config
-sudo nano /etc/httpd/conf.d/zz-heart-app.conf
-
-# Restart Apache
-sudo systemctl restart httpd
-# If Apache is not running yet:
-sudo systemctl start httpd
-
-Make sure these modules are loaded in httpd.conf:
-
-LoadModule proxy_module modules/mod_proxy.so
-LoadModule proxy_http_module modules/mod_proxy_http.so
-LoadModule headers_module modules/mod_headers.so
-
-
-2. Local Deployment (with Docker)
-
-To run the whole system locally using Docker:
+```bash
+cd heart-app/streznik
 docker compose build
 docker compose up -d
+```
 
-The API will be available at:
-http://localhost:5012/
-Test it:
-curl -X POST -F "file=@a0001.wav" http://localhost:5012/classify
+Test the API:
 
+```bash
+curl -X POST -F "file=@/path/to/audio.wav" http://localhost:5012/classify
+```
 
+To stop the services:
 
-Android Application
+```bash
+docker compose down
+```
 
-Package: com.example.heartbeatclassifier
-Features:
-Record or select WAV audio
-Upload to server (/api/predict)
-Display classification result (normal / abnormal)
-Show spectrogram image (if returned by server)
+## Android application
 
- Permissions
-In AndroidManifest.xml:
-<uses-permission android:name="android.permission.RECORD_AUDIO"/>
-<uses-permission android:name="android.permission.INTERNET"/>
-<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+Open `klient/HeartbeatClassifier/` in Android Studio, let Gradle sync, and run the app on a compatible device or emulator. The app supports:
 
+- Recording or selecting a WAV audio file
+- Uploading the recording to the classification service
+- Displaying the returned normal/abnormal classification
+- Showing a spectrogram image when one is returned by the server
 
+The app requires microphone, network, and audio-file access. Relevant Android permissions include `RECORD_AUDIO`, `INTERNET`, and storage/media access as appropriate for the Android version. Ensure the app is configured to reach the API host you are using; the emulator and a physical device may require different host addresses.
 
- Model Training
+## API and reverse proxy
 
-Based on: AutomaticHeartSoundClassification
-Input: Log-Mel spectrograms
-Model: CRNN (3 input channels, 2 output classes)
-Dataset: .wav audio files + label.csv
-Training script: train.py (adapted)
-After training, the model is saved as model_best.pth and placed into saved/models/Pysionet_CRNN.
+The server's local route is `POST /classify`, with the uploaded audio sent as a multipart form field named `file`. The Android client is described as using `/api/predict` through the Apache proxy. Check the client and Apache configuration when changing deployment paths; the public-facing proxy route and local server route may differ.
 
- To retrain:
+Apache configuration examples are in `streznik/apache/`. For an Apache installation that uses `/etc/httpd/conf.d/`, the included proxy configuration can be installed there and Apache restarted:
+
+```bash
+sudo cp streznik/apache/zz-heart-app.conf /etc/httpd/conf.d/
+sudo systemctl restart httpd
+```
+
+Confirm that the required proxy and headers modules are enabled for your distribution before restarting Apache. Paths and service names can vary between Linux distributions.
+
+## Model and training
+
+The classifier is based on [AutomaticHeartSoundClassification](https://github.com/SiyuLou/AutomaticHeartSoundClassification). The project documentation describes a CRNN with log-Mel spectrogram inputs and two output classes. Training uses WAV audio and a `label.csv` dataset; the adapted training command is:
+
+```bash
 python train.py --config config_crnn.json
+```
 
+Training data and model artifacts may have separate licensing or usage terms; consult the upstream project and dataset terms before using or redistributing them.
 
+## Data and privacy
 
+Audio recordings may contain sensitive health-related information. Use only recordings you have permission to process, and review the server's upload handling, retention, and access controls before deploying it or sending real recordings. Do not expose the development server directly to the public internet without appropriate security and transport protection.
+
+## Acknowledgements
+
+The classifier implementation is based on [SiyuLou/AutomaticHeartSoundClassification](https://github.com/SiyuLou/AutomaticHeartSoundClassification). Please refer to that repository for its original implementation and any applicable licensing terms.
